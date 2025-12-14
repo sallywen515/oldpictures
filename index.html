@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>到底是誰啦？！ - 綜藝PK版</title>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 引入 Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Microsoft JhengHei', 'Heiti TC', 'Noto Sans TC', sans-serif;
+            background-color: #FEF3C7; /* 淺黃色背景 */
+            background-image: radial-gradient(#F59E0B 2px, transparent 2px);
+            background-size: 24px 24px;
+            font-weight: 700;
+        }
+
+        /* 普普風/新醜主義風格按鈕 */
+        .btn-pop {
+            transition: all 0.1s;
+            box-shadow: 4px 4px 0px 0px #000000;
+        }
+        .btn-pop:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px 0px #000000;
+        }
+        .btn-pop:disabled {
+            box-shadow: none;
+            transform: translate(4px, 4px);
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 卡片風格 */
+        .card-pop {
+            border: 4px solid #000000;
+            box-shadow: 8px 8px 0px 0px #000000;
+            background-color: white;
+        }
+
+        /* 實體字標題效果 */
+        .text-solid-pop {
+            color: #111827;
+            text-shadow: 3px 3px 0px #FCD34D;
+        }
+        
+        .text-solid-white-pop {
+            color: #FFFFFF;
+            text-shadow: 3px 3px 0px #000000;
+        }
+
+        /* 漫畫爆炸框動畫 */
+        @keyframes boom {
+            0% { transform: scale(0.1) rotate(0deg); opacity: 0; }
+            60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-boom {
+            animation: boom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 浮動動畫 */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 圖示組件 ---
+        const IconBase = ({ size = 24, className = "", children }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>
+        );
+        const Play = (p) => <IconBase {...p}><polygon points="5 3 19 12 5 21 5 3"/></IconBase>;
+        const Maximize = (p) => <IconBase {...p}><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></IconBase>;
+        const Minimize = (p) => <IconBase {...p}><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></IconBase>;
+        const Zap = (p) => <IconBase {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></IconBase>;
+        const Skull = (p) => <IconBase {...p}><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M8 20v2h8v-2"/><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/></IconBase>;
+        const RotateCcw = (p) => <IconBase {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12"/><path d="M3 3v9h9"/></IconBase>;
+        const Home = (p) => <IconBase {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></IconBase>;
+        const Music = (p) => <IconBase {...p}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></IconBase>;
+
+        // --- 遊戲資料 ---
+        const gameData = [
+                { id: 1, name: "金城武", photos: [
+                    { url: "https://megapx-assets.dcard.tw/images/2e1a59a8-5f95-447e-8e6d-c0d30c5f7d8e/640.jpeg", label: "考古題 Lv.1" },
+                    { url: "https://www.juksy.com/api/image/webp?source=https://assets.juksy.com/files/articles/129473/672edcde9b8df.jpg", label: "考古題 Lv.2" },
+                    { url: "https://cdn-cw1.cw.com.tw/images/article/C1418099648229.jpg", label: "送分題 Lv.3" }
+                ]},
+                { id: 2, name: "楊林", photos: [
+                    { url: "https://g.udn.com.tw/upfiles/B_OR/OrientExpress/PSN_PHOTO/802/f_28828802_1.jpg", label: "考古題 Lv.1" },
+                    { url: "https://i.ytimg.com/vi/sp4ff1RMxJA/sddefault.jpg", label: "考古題 Lv.2" },
+                    { url: "https://d1vvo51t6lqxtd.cloudfront.net/rss/20200722/b4117159910940122dc5d0dbd39e6a99.jpg", label: "送分題 Lv.3" }
+                ]},
+                { id: 3, name: "張晨光", photos: [
+                    { url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTdfy7AdtcrAA7VYMNyTeLJFQT4V3vabEiKmw&s", label: "考古題 Lv.1" },
+                    { url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTRmPNNy-lQxApfdcCRkk6rl9AmFOpDVmI5Xg&s", label: "考古題 Lv.2" },
+                    { url: "https://v3-statics.mirrormedia.mg/images/20210329172012-0810db9e002a85e394b35e857741c471-w1600.webP", label: "送分題 Lv.3" }
+                ]},
+                { id: 4, name: "陳美鳳", photos: [
+                    { url: "https://images.chinatimes.com/newsphoto/2024-09-25/656/20240925005111.jpg", label: "考古題 Lv.1" },
+                    { url: "https://static.ctwant.com/images/content/15/55515/ab92bd2af7d9b1426d06a79f685dc226.jpg", label: "考古題 Lv.2" },
+                    { url: "https://images.chinatimes.com/newsphoto/2023-08-24/1024/20230824002059.jpg", label: "送分題 Lv.3" }
+                ]},
+                { id: 5, name: "張惠妹", photos: [
+                    { url: "https://resize-image.vocus.cc/resize?compression=6&norotation=true&url=https%3A%2F%2Fimages.vocus.cc%2Fec998dd5-ad49-4ee8-899f-ffc5e67ab43b.png&width=740&sign=uu-Vso-piL8EjQ5QjovHi6OkkfjZV6cgzwCs3HOKxIk", label: "考古題 Lv.1" },
+                    { url: "https://p3-pc-sign.douyinpic.com/tos-cn-i-0813/oAZAAa9DAEB5i6iEATQzCQ9iPaEIAviIUjWpA~tplv-dy-aweme-images:q75.webp?biz_tag=aweme_images&from=327834062&lk3s=138a59ce&s=PackSourceEnum_SEARCH&sc=image&se=false&x-expires=1768071600&x-signature=9B6PFgpPjQbXN%2BKrviesIDkMJSA%3D", label: "考古題 Lv.2" },
+                    { url: "https://iam.marieclaire.com.tw/s1200c675h100b0webp100/assets/mc/202511/690B0F4697A281762332486.jpeg", label: "送分題 Lv.3" }
+                ]},
+                { id: 6, name: "葉全真", photos: [
+                    { url: "https://p3-pc-sign.douyinpic.com/tos-cn-i-0813/ooixKNAfAfmAfeJDBBefyeuAE6BxAEauuZfE7Af~tplv-dy-aweme-images:q75.webp?biz_tag=aweme_images&from=327834062&lk3s=138a59ce&s=PackSourceEnum_SEARCH&sc=image&se=false&x-expires=1768136400&x-signature=fXoIE%2FYogcwofFhal5049mUqxPk%3D", label: "考古題 Lv.1" },
+                    { url: "https://www.popdaily.com.tw/shaper/wp-content/uploads/2023/12/9tjakf2sqakg8owsggc408k08s6d9d6.jpeg?resize-w=1700&resize-h=968&format=webp", label: "考古題 Lv.2" },
+                    { url: "https://media.nownews.com/nn_media/thumbnail/2025/09/1758695358375-a8cf895c314d44a99233f7057d7ea7a5-800x451.webp?unShow=false", label: "送分題 Lv.3" }
+                ]},
+                { id: 7, name: "譚艾珍", photos: [
+                    { url: "https://static.ctwant.com/images/content/43/56643/e515c751d9790b3b7f8070971c97e9f6.jpg", label: "考古題 Lv.1" },
+                    { url: "https://img.ltn.com.tw/Upload/ent/page/800/2015/05/11/phpKLAEbA.jpg", label: "考古題 Lv.2" },
+                    { url: "https://static.tvbs.com.tw/health2.0/images/uploads/2024/12/20241217160929-tsEPrNk0.jpg", label: "送分題 Lv.3" }
+                ]},
+                { id: 8, name: "顧寶明", photos: [
+                    { url: "https://i1.kknews.cc/rQblo5VmXal2DJDT3aHyEcNefDl4c1M8HA/0.jpg", label: "考古題 Lv.1" },
+                    { url: "https://pgw.udn.com.tw/gw/photo.php?u=https://uc.udn.com.tw/photo/2023/03/15/0/20639238.png&x=0&y=0&sw=0&sh=0&exp=3600", label: "考古題 Lv.2" },
+                    { url: "https://v3-statics.mirrormedia.mg/images/20230313175709-54f48cc7527b03277e4ca036d3265f8a-w1600.jpg", label: "送分題 Lv.3" }
+                ]},
+                { id: 9, name: "鄧麗君", photos: [
+                    { url: "https://s.yimg.com/ny/api/res/1.2/TWNGGPmU4_70UocezggNWg--/YXBwaWQ9aGlnaGxhbmRlcjt3PTY0MDtoPTQ1MA--/https://media.zenfs.com/zh-tw/setn.com.tw/2f9d15b40328e28cc8b85c5cbd51a1f0", label: "考古題 Lv.1" },
+                    { url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQu8dGMLZpWlVilRPZQW6GbCeEzAOe9LKu4uA&s", label: "考古題 Lv.2" },
+                    { url: "https://pgw.udn.com.tw/gw/photo.php?u=https://uc.udn.com.tw/photo/2023/06/21/0/22857982.jpg&x=0&y=0&sw=0&sh=0&exp=3600&w=930", label: "送分題 Lv.3" }
+                ]}
+        ];
+
+        const encouragementPhrases = [
+            "太神啦！🤩", "演藝圈活字典！📖", "作弊吧？！😱", "這你也知道！🧠", 
+            "太強了請收下膝蓋！🙇‍♂️", "電視兒童4ni？📺", "簡直是天才！✨", "根本是真愛粉！💖"
+        ];
+
+        // --- YouTube 播放器組件 ---
+        const YouTubePlayer = () => {
+            const [isMinimized, setIsMinimized] = useState(false);
+            
+            return (
+                <div className={`fixed z-50 transition-all duration-300 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] border-4 border-black bg-black ${
+                    isMinimized 
+                    ? "bottom-24 left-4 w-16 h-16 rounded-full overflow-hidden hover:scale-110 cursor-pointer" 
+                    : "bottom-24 left-4 w-72 h-48 sm:w-80 sm:h-52 rounded-xl"
+                }`}>
+                    {/* 標題與控制列 */}
+                    {!isMinimized && (
+                        <div className="absolute -top-5 -right-5 z-50">
+                            <button 
+                                onClick={() => setIsMinimized(true)}
+                                className="btn-pop bg-yellow-400 text-black rounded-full p-2 border-2 border-black hover:bg-yellow-300"
+                                title="縮小到下方"
+                            >
+                                <Minimize size={20} />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* 縮小狀態的還原按鈕 */}
+                    {isMinimized && (
+                        <button 
+                            onClick={() => setIsMinimized(false)}
+                            className="w-full h-full flex items-center justify-center bg-yellow-400 text-black font-bold animate-pulse"
+                            title="展開音樂"
+                        >
+                            <Music size={24} />
+                        </button>
+                    )}
+
+                    {/* Iframe 區域 - 縮小時隱藏但持續播放 */}
+                    <div className={`w-full h-full bg-black ${isMinimized ? 'invisible' : 'visible'}`}>
+                        <iframe 
+                            width="100%" 
+                            height="100%" 
+                            src="https://www.youtube.com/embed/r34IHFI-29c?autoplay=0&loop=1&playlist=r34IHFI-29c" 
+                            title="YouTube video player" 
+                            frameBorder="0" 
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                            allowFullScreen
+                            className="w-full h-full"
+                        ></iframe>
+                        {/* 遮罩，防止點擊影片暫停（如果需要的話，目前保留讓使用者可以點擊開始） */}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 主應用程式 ---
+        const App = () => {
+            const [gameStatus, setGameStatus] = useState('start'); 
+            const [completedQuestions, setCompletedQuestions] = useState([]);
+            const [currentQuestionId, setCurrentQuestionId] = useState(null);
+            const [step, setStep] = useState(0);
+            const [isFullscreen, setIsFullscreen] = useState(false);
+            // 移除 isMusicPlaying 狀態，改由 YouTube 播放器控制
+            const [scores, setScores] = useState({ red: 0, blue: 0 });
+            const [encouragement, setEncouragement] = useState("");
+            
+            // 移除背景音樂 audioRef
+            const effectAudioRef = useRef(null);
+
+            const currentCelebrity = gameData.find(q => q.id === currentQuestionId);
+
+            // 音效初始化
+            useEffect(() => {
+                // 歡呼音效
+                effectAudioRef.current = new Audio("https://www.soundjay.com/human/sounds/applause-01.mp3");
+                return () => {
+                    if (effectAudioRef.current) effectAudioRef.current.pause();
+                };
+            }, []);
+
+            const playEffect = () => {
+                if (effectAudioRef.current) {
+                    effectAudioRef.current.currentTime = 0;
+                    effectAudioRef.current.play().catch(e => console.log("Effect error:", e));
+                }
+            };
+
+            const toggleFullScreen = () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(err => console.log(err));
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen();
+                }
+            };
+
+            useEffect(() => {
+                const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
+                document.addEventListener('fullscreenchange', handleFullscreenChange);
+                return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            }, []);
+
+            // 遊戲操作
+            const handleStart = () => {
+                setGameStatus('grid');
+                // 不再自動播放舊的背景音樂
+            };
+
+            const selectQuestion = (id) => {
+                if (completedQuestions.includes(id)) return;
+                setCurrentQuestionId(id);
+                setStep(0);
+                setEncouragement("");
+                setGameStatus('playing');
+            };
+
+            const nextStep = () => {
+                if (step < 2) setStep(step + 1);
+            };
+
+            const revealAnswer = () => {
+                setStep(3);
+                playEffect();
+                setEncouragement(encouragementPhrases[Math.floor(Math.random() * encouragementPhrases.length)]);
+            };
+
+            const backToGrid = () => {
+                if (currentQuestionId && !completedQuestions.includes(currentQuestionId)) {
+                    setCompletedQuestions([...completedQuestions, currentQuestionId]);
+                }
+                setGameStatus('grid');
+                setCurrentQuestionId(null);
+            };
+
+            const updateScore = (team, delta) => {
+                setScores(prev => ({ ...prev, [team]: Math.max(0, prev[team] + delta) }));
+            };
+
+            const restartGame = () => {
+                setCompletedQuestions([]);
+                setScores({ red: 0, blue: 0 });
+                setGameStatus('grid');
+            };
+
+            // --- UI 元件 ---
+
+            const TopControls = () => (
+                <div className="absolute top-4 right-4 flex gap-3 z-50">
+                    <button onClick={toggleFullScreen} className="btn-pop bg-white text-black p-3 rounded-full border-2 border-black hover:bg-yellow-100" title="全螢幕">
+                        {isFullscreen ? <Minimize size={24} /> : <Maximize size={24} />}
+                    </button>
+                </div>
+            );
+
+            // 計分板
+            const ScoreBoard = () => (
+                <div className="fixed bottom-0 left-0 right-0 p-4 z-40 flex justify-center items-end pointer-events-none">
+                    <div className="bg-white border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-xl p-3 flex gap-8 md:gap-16 pointer-events-auto transform translate-y-2">
+                        
+                        {/* 紅隊 */}
+                        <div className="flex flex-col items-center">
+                            <div className="flex items-center gap-2 mb-1">
+                                <span className="text-3xl animate-bounce">🔥</span>
+                                <span className="text-red-600 font-black text-xl italic tracking-wider" style={{ textShadow: '1px 1px 0 #000' }}>RED TEAM</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-red-50 p-2 rounded-lg border-2 border-red-200">
+                                <button onClick={() => updateScore('red', -1)} className="w-8 h-8 rounded bg-white border-2 border-red-400 text-red-600 font-bold hover:bg-red-100">-</button>
+                                <span className="text-4xl font-black text-black w-16 text-center tabular-nums">{scores.red}</span>
+                                <button onClick={() => updateScore('red', 1)} className="btn-pop w-10 h-10 rounded bg-red-500 border-2 border-black text-white font-bold hover:bg-red-400 text-xl">+</button>
+                            </div>
+                        </div>
+
+                        {/* VS 圖示 */}
+                        <div className="hidden md:flex flex-col justify-center pb-4">
+                            <span className="text-4xl font-black text-gray-800 italic transform -skew-x-12">VS</span>
+                        </div>
+
+                        {/* 藍隊 */}
+                        <div className="flex flex-col items-center">
+                            <div className="flex items-center gap-2 mb-1">
+                                <span className="text-blue-600 font-black text-xl italic tracking-wider" style={{ textShadow: '1px 1px 0 #000' }}>BLUE TEAM</span>
+                                <span className="text-3xl animate-bounce" style={{animationDelay: '0.5s'}}>❄️</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-blue-50 p-2 rounded-lg border-2 border-blue-200">
+                                <button onClick={() => updateScore('blue', -1)} className="w-8 h-8 rounded bg-white border-2 border-blue-400 text-blue-600 font-bold hover:bg-blue-100">-</button>
+                                <span className="text-4xl font-black text-black w-16 text-center tabular-nums">{scores.blue}</span>
+                                <button onClick={() => updateScore('blue', 1)} className="btn-pop w-10 h-10 rounded bg-blue-500 border-2 border-black text-white font-bold hover:bg-blue-400 text-xl">+</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            );
+
+            // --- 頁面渲染 ---
+
+            // 1. 封面
+            if (gameStatus === 'start') {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-yellow-300">
+                        <TopControls />
+                        <YouTubePlayer />
+                        
+                        {/* 裝飾圖案 */}
+                        <div className="absolute top-10 left-10 text-6xl animate-float opacity-50">✨</div>
+                        <div className="absolute bottom-10 right-10 text-6xl animate-float opacity-50" style={{animationDelay: '1s'}}>🎉</div>
+                        <div className="absolute top-1/2 left-4 text-6xl animate-spin-slow opacity-20">❔</div>
+
+                        <div className="card-pop p-10 max-w-lg w-full text-center relative z-10 transform rotate-1 bg-white">
+                            <div className="absolute -top-6 -right-6 bg-red-500 text-white font-black text-lg px-4 py-2 border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform rotate-12">
+                                絕對爆笑！
+                            </div>
+                            
+                            <h1 className="text-6xl md:text-7xl font-black mb-2 tracking-tighter leading-tight text-solid-pop drop-shadow-lg">
+                                到底是<br/>誰啦？！
+                            </h1>
+                            <h2 className="text-2xl font-bold text-indigo-600 mb-6 bg-indigo-100 inline-block px-4 py-2 transform -rotate-2 border-2 border-black">
+                                紅白大對決 🥊
+                            </h2>
+                            
+                            <p className="text-gray-900 mb-8 text-xl font-bold">
+                                考驗眼力與記憶力！<br/>
+                                看舊照猜明星，輸的請喝飲料！🥤
+                            </p>
+                            
+                            <button onClick={handleStart} className="btn-pop w-full bg-yellow-400 hover:bg-yellow-300 text-black border-4 border-black text-2xl font-black py-4 px-6 rounded-xl flex items-center justify-center gap-3">
+                                <Zap size={28} fill="black" /> 
+                                開戰啦！GO！
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // 2. 九宮格選題
+            if (gameStatus === 'grid') {
+                const allDone = gameData.every(q => completedQuestions.includes(q.id));
+                
+                return (
+                    <div className="min-h-screen flex flex-col items-center py-6 px-4 relative pb-40">
+                        <TopControls />
+                        <YouTubePlayer />
+                        
+                        <div className="bg-white border-4 border-black px-6 py-3 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] mb-8 transform -rotate-1">
+                            <h2 className="text-3xl font-black text-gray-900">請選擇挑戰者！👇</h2>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4 w-full max-w-md aspect-square">
+                            {gameData.map((item, index) => {
+                                const isDone = completedQuestions.includes(item.id);
+                                return (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => selectQuestion(item.id)}
+                                        disabled={isDone}
+                                        className={`relative rounded-xl border-4 border-black transition-all duration-200 overflow-hidden group
+                                            ${isDone 
+                                                ? 'bg-gray-200 opacity-80 cursor-default' 
+                                                : 'bg-white hover:bg-indigo-50 btn-pop cursor-pointer'
+                                            }`}
+                                    >
+                                        {isDone ? (
+                                            <div className="w-full h-full relative">
+                                                <img src={item.photos[2].url} alt={item.name} className="w-full h-full object-cover grayscale" />
+                                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                                                    <span className="text-white font-black text-lg bg-red-600 px-2 border-2 border-white transform -rotate-12">已捕獲</span>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="flex flex-col items-center justify-center h-full">
+                                                <span className="text-6xl font-black text-gray-800 group-hover:text-indigo-600 transition-colors">{index + 1}</span>
+                                                <span className="text-sm font-bold bg-black text-white px-3 py-1 mt-1 rounded-full border-2 border-transparent">點我挑戰</span>
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {allDone && (
+                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in-up">
+                                <div className="card-pop p-8 text-center bg-yellow-300 max-w-sm mx-4 transform rotate-2">
+                                    <h3 className="text-5xl font-black mb-4 text-solid-white-pop">GAME OVER!</h3>
+                                    <div className="text-2xl font-bold mb-6 bg-white border-2 border-black p-4 rounded-lg">
+                                        {scores.red > scores.blue ? <div className="text-red-600 font-black">🔴 紅隊大勝！<br/>太神啦！</div> : 
+                                         scores.red < scores.blue ? <div className="text-blue-600 font-black">🔵 藍隊大勝！<br/>太神啦！</div> : 
+                                         <div className="text-purple-600 font-black">🤝 平手！<br/>再來一局定勝負！</div>}
+                                    </div>
+                                    <button onClick={restartGame} className="btn-pop bg-black text-white px-6 py-3 text-xl font-bold rounded-lg border-2 border-white hover:bg-gray-800 flex items-center justify-center gap-2 w-full">
+                                        <RotateCcw size={20} /> 重玩一次
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                        
+                        <ScoreBoard />
+                    </div>
+                );
+            }
+
+            // 3. 遊戲進行中
+            if (gameStatus === 'playing' && currentCelebrity) {
+                return (
+                    <div className="min-h-screen flex flex-col items-center pt-4 px-4 pb-40 relative">
+                        <TopControls />
+                        <YouTubePlayer />
+                        
+                        {/* 頂部導航 */}
+                        <div className="w-full max-w-2xl flex justify-between items-center mb-4">
+                            <button onClick={backToGrid} className="btn-pop bg-white border-2 border-black px-4 py-2 font-bold hover:bg-gray-100 flex gap-2 rounded-lg text-sm text-black">
+                                <Home size={18} /> 回選單
+                            </button>
+                            <div className="bg-black text-white px-4 py-2 font-black border-2 border-white shadow-lg transform skew-x-[-10deg]">
+                                <span className="inline-block transform skew-x-[10deg]">ROUND {currentCelebrity.id}</span>
+                            </div>
+                        </div>
+
+                        {/* 照片區塊 */}
+                        <div className="w-full max-w-2xl bg-white border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] rounded-xl overflow-hidden relative">
+                            {/* 照片外框裝飾 */}
+                            <div className="bg-gray-100 h-96 w-full flex items-center justify-center relative overflow-hidden pattern-dots">
+                                <img 
+                                    src={currentCelebrity.photos[Math.min(step, 2)].url} 
+                                    alt="Celebrity" 
+                                    className="w-full h-full object-contain transition-opacity duration-300"
+                                />
+                                
+                                {/* 標籤 */}
+                                <div className="absolute top-4 left-4">
+                                    <span className="bg-yellow-400 text-black font-black px-3 py-1 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex items-center gap-2">
+                                        {step === 0 ? '🐣 小試身手' : step === 1 ? '🧐 仔細看喔' : step === 2 ? '🤩 最後機會' : '👑 本尊降臨'}
+                                    </span>
+                                </div>
+
+                                {/* 答案遮罩 */}
+                                {step === 3 && (
+                                    <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center animate-fade-in-up z-10">
+                                        {encouragement && (
+                                            <div className="absolute top-10 transform -rotate-6 animate-boom">
+                                                <span className="bg-yellow-300 text-black text-2xl font-black px-6 py-2 border-4 border-black shadow-[4px_4px_0px_0px_white]">
+                                                    {encouragement}
+                                                </span>
+                                            </div>
+                                        )}
+                                        
+                                        <div className="relative mt-8">
+                                            {/* 爆炸底圖 */}
+                                            <div className="absolute inset-0 bg-red-500 rounded-full blur-xl opacity-70 animate-pulse"></div>
+                                            <h2 className="relative text-5xl md:text-6xl font-black text-white text-center drop-shadow-xl transform -rotate-2 text-solid-white-pop">
+                                                {currentCelebrity.name}
+                                            </h2>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 控制區 */}
+                            <div className="p-6 bg-white border-t-4 border-black relative">
+                                {/* 進度燈號 */}
+                                <div className="flex justify-center gap-3 mb-6">
+                                    {[0, 1, 2].map(i => (
+                                        <div key={i} className={`w-4 h-4 rounded-full border-2 border-black ${i <= Math.min(step, 2) ? 'bg-indigo-500' : 'bg-gray-200'}`} />
+                                    ))}
+                                    <div className={`w-4 h-4 rounded-full border-2 border-black ${step === 3 ? 'bg-green-500' : 'bg-gray-200'}`} />
+                                </div>
+
+                                <div className="space-y-3">
+                                    {step < 2 && (
+                                        <>
+                                            <button onClick={nextStep} className="btn-pop w-full bg-cyan-300 hover:bg-cyan-200 text-black border-2 border-black font-black py-3 text-lg rounded-lg flex items-center justify-center gap-2">
+                                                <Zap size={20} /> {step === 0 ? "不夠清楚！下一張！" : "再給一點提示！"}
+                                            </button>
+                                            <button onClick={revealAnswer} className="w-full bg-white hover:bg-red-50 text-red-600 border-2 border-red-200 font-bold py-2 rounded-lg text-sm flex items-center justify-center gap-2">
+                                                <Skull size={16} /> 我放棄，直接看答案
+                                            </button>
+                                        </>
+                                    )}
+
+                                    {step === 2 && (
+                                        <div className="flex flex-col gap-3">
+                                            <div className="text-center font-black text-red-600 animate-bounce text-lg">
+                                                ⚠️ 最後一張提示囉！再猜不到就糗了！
+                                            </div>
+                                            <button onClick={revealAnswer} className="btn-pop w-full bg-red-500 hover:bg-red-400 text-white border-4 border-black font-black py-4 text-2xl rounded-xl shadow-lg transform hover:scale-[1.02]">
+                                                公佈答案！！！
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {step === 3 && (
+                                        <button onClick={backToGrid} className="btn-pop w-full bg-green-400 hover:bg-green-300 text-black border-2 border-black font-black py-4 text-xl rounded-lg flex items-center justify-center gap-2">
+                                            回選題，下一位！ <Play size={20} />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <ScoreBoard />
+                    </div>
+                );
+            }
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
